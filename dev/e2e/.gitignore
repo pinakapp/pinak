@@ -1,0 +1,6 @@
+node_modules
+shots
+*.json
+!package.json
+!package-lock.json
+.seed

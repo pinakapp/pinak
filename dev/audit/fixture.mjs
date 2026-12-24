@@ -1,0 +1,30 @@
+// Legt als alice ein Projekt mit allem an, was Kennungen hat; schreibt ids.json
+import { req, ST } from './lib.mjs';
+import { writeFileSync } from 'node:fs';
+const j = async (p) => { const r = await p; if (r.status >= 300) throw new Error(`${r.status} ${r.text.slice(0, 200)}`); return r.json; };
+const A = (m, p, b) => j(req('alice', m, '/api' + p, b));
+const me = await A('GET', '/me'), bob = await j(req('bob', 'GET', '/api/me')), carol = await j(req('carol', 'GET', '/api/me')), mal = await j(req('mallory', 'GET', '/api/me'));
+const prj = await A('POST', '/projects', { name: 'Audit' }); await A('PATCH', '/projects/' + prj.id, { timeTracking: true });
+const board = await A('POST', '/boards', { name: 'Audit-Board', projectId: prj.id });
+const d = await A('GET', '/boards/' + board.id);
+await A('POST', `/boards/${board.id}/members`, { email: 'bob@test.local', role: 'editor' });
+await A('POST', `/boards/${board.id}/members`, { email: 'carol@test.local', role: 'viewer' });
+const list = d.lists[0].id;
+const card = await A('POST', `/lists/${list}/cards`, { title: 'Geheime Karte' });
+await A('PATCH', '/cards/' + card.id, { description: '<p>geheim</p>' });
+await A('POST', `/cards/${card.id}/checklists`, { title: 'K' });
+const full = await A('GET', '/cards/' + card.id); const chk = full.checklists[0].id;
+await A('POST', `/checklists/${chk}/items`, { text: 'P' });
+const item = (await A('GET', '/cards/' + card.id)).checklists[0].items[0].id;
+const label = await A('POST', `/boards/${board.id}/labels`, { name: 'L', color: '#ef4444' });
+const fd = new FormData(); fd.append('file', new Blob([Buffer.from('89504e470d0a1a0a', 'hex')], { type: 'image/png' }), 'a.png');
+const att = await j(req('alice', 'POST', `/api/cards/${card.id}/attachments`, fd));
+const cm = await A('POST', `/cards/${card.id}/comments`, { body: 'Kommentar' });
+await A('POST', `/cards/${card.id}/timer/start`); await A('POST', `/cards/${card.id}/timer/stop`).catch(() => {});
+const card2 = await A('POST', `/lists/${list}/cards`, { title: 'Zweite' });
+const key = await A('POST', '/keys', { name: 'audit', projectId: prj.id });
+// zweites Projekt von mallory? mallory hat keine Leitung: eigenes Projekt für eve (Leitung, anderes Projekt)
+const eprj = await j(req('eve', 'POST', '/api/projects', { name: 'Eve' }));
+const eboard = await j(req('eve', 'POST', '/api/boards', { name: 'Eve-Board', projectId: eprj.id }));
+writeFileSync(ST + '/ids.json', JSON.stringify({ users: { alice: me.id, bob: bob.id, carol: carol.id, mallory: mal.id }, project: prj.id, board: board.id, list, card: card.id, card2: card2.id, chk, item, label: label.id, att: att.id, comment: cm?.id ?? null, key, eboard: eboard.id, eprj: eprj.id }, null, 1));
+console.log('fixture ok');

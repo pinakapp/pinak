@@ -1,0 +1,153 @@
+# Baut das Pinak-Image für jedes Versions-Tag (vX.Y.Z), legt es in die GitHub
+# Container Registry (ghcr.io/pinakapp/pinak:X.Y.Z, + X.Y, latest) und danach das
+# GitHub-Release mit den Notizen aus dem Tag an.
+# Gestartet wird ein Release mit scripts/release.sh X.Y.Z. Das Image entsteht
+# erst, wenn für das Tag alle Prüfungen (verify.yml mit Browser-Tests) und die
+# Abhängigkeitsprüfung bestanden sind, und wird nur gepusht, wenn Trivy keine
+# behebbare HIGH/CRITICAL-Lücke findet.
+# Fremde Actions sind per Commit-Hash festgelegt; Dependabot hält sie aktuell.
+name: Release image
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Vorhandenes Tag (neu) bauen, z. B. v1.4.0'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/pinakapp/pinak
+  # Kein Build-Protokoll als Artefakt
+  DOCKER_BUILD_RECORD_UPLOAD: 'false'
+
+jobs:
+  # Typen, Build, Logik, Texte, Doku, Smoketest und alle Browser-Tests für
+  # genau dieses Tag; schlägt etwas fehl, entsteht kein Image.
+  verify:
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+      e2e: true
+
+  # Bekannte Lücken in den Abhängigkeiten. Bewusst alle, nicht nur die des
+  # Servers: die Oberfläche (React, Tiptap, …) steht in devDependencies, wird
+  # aber ins Image gebündelt, wo Trivy sie nicht mehr erkennt.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm audit --audit-level=high
+
+  image:
+    needs: [verify, audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Tag passt zur Version in package.json
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "Tag $TAG passt nicht zur Version $VERSION in package.json" >&2
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}},value=v${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ env.VERSION }}
+            type=raw,value=latest
+
+      # Erst in das lokale Docker bauen, damit das Image geprüft wird, bevor
+      # etwas in der Registry landet.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: PINAK_VERSION=${{ env.VERSION }}
+          load: true
+          tags: pinak:scan
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Blockiert nur bei HIGH/CRITICAL, für die es eine behobene Version gibt.
+      # Läuft vor der Anmeldung an der Registry, der Scanner sieht also nie
+      # Zugangsdaten.
+      - name: Auf bekannte Lücken prüfen
+        run: |
+          docker build -q -t trivy-scanner .github/trivy
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            trivy-scanner image --no-progress --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 pinak:scan
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Dieselben Eingaben wie oben, jede Schicht kommt also aus dem Cache.
+      - name: Push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: PINAK_VERSION=${{ env.VERSION }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+  # Titel und Notizen stehen im Tag (scripts/release.sh, aus docs/versionen.md).
+  # Beim erneuten Bauen eines Tags bleibt ein vorhandenes Release unverändert.
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG gibt es schon"; exit 0; fi
+          # checkout holt das Tag nur als Commit, hier mit seiner Nachricht
+          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || { echo "$TAG hat keine Tag-Nachricht (scripts/release.sh verwenden)" >&2; exit 1; }
+          git tag -l --format='%(contents:body)' "$TAG" > /tmp/notes.md
+          gh release create "$TAG" --verify-tag --title "$(git tag -l --format='%(contents:subject)' "$TAG")" --notes-file /tmp/notes.md

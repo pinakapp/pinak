@@ -1,0 +1,122 @@
+@import "tailwindcss";
+/* Dunkelmodus per Klasse (.dark auf <html>, gesetzt von theme.js/theme.ts) statt nur per Systemeinstellung */
+@custom-variant dark (&:where(.dark, .dark *));
+/* Inter (SIL OFL, siehe fonts/Inter-OFL.txt), selbst gehostet, nur Latin */
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url(./fonts/inter-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* Griechisch: nur geladen, wenn griechische Zeichen auf der Seite stehen (unicode-range wie @fontsource-variable/inter 5.3.0, Teil „greek“; polytonisch „greek-ext“ bewusst nicht) */
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url(./fonts/inter-greek-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+/* DSEG7 Classic Bold (SIL OFL, siehe fonts/DSEG-OFL.txt), nur für die Gesamtzeit der Zeiterfassung: Siebensegment-Ziffern und Doppelpunkt */
+@font-face { font-family: 'DSEG7'; font-style: normal; font-display: block; font-weight: 700; src: url(./fonts/DSEG7Classic-Bold.woff2) format('woff2'); }
+.clock { font-family: 'DSEG7', ui-monospace, monospace; font-weight: 700; letter-spacing: .06em; }
+body { @apply bg-gradient-to-br from-brand-50 via-white to-sky-50 text-zinc-900 antialiased dark:from-zinc-950 dark:via-zinc-900 dark:to-brand-950 dark:text-zinc-100; font-family: 'Inter Variable', ui-sans-serif, system-ui, sans-serif; font-feature-settings: 'cv11', 'ss03'; min-height: 100vh; }
+
+.rte { min-height: 7rem; padding: .75rem; outline: none; font-size: .875rem; line-height: 1.55; }
+/* iOS zoomt beim Antippen in Felder unter 16 px hinein (und lässt nicht mehr zurück): auf Touch-Geräten mindestens 16 px */
+@media (pointer: coarse) { input, select, textarea, .rte { font-size: 16px; } }
+.rte.rte-plain { min-height: 0; padding: .5rem .75rem; font-size: .875rem; line-height: 1.625; } /* Kommentare: Markdown als Anzeige im Rahmen der Sprechblase */
+.rte:focus-visible { outline: none; box-shadow: none; } /* Fokus zeigt der runde Rahmen um den ganzen Editor (RichText), nicht ein zweiter eckiger */
+.rte > * + * { margin-top: .6em; }
+.rte h2, .rte h3 { font-size: 1.15rem; font-weight: 650; } .rte h4 { font-size: 1rem; font-weight: 650; } .rte h5 { font-size: .875rem; font-weight: 650; }
+.rte ul { list-style: disc; padding-left: 1.4rem; } .rte ol { list-style: decimal; padding-left: 1.4rem; }
+.rte a { color: #2563eb; text-decoration: underline; cursor: pointer; }
+@media (prefers-color-scheme: dark) { .rte a { color: #93c5fd; } }
+/* Verweis auf einen Anhang (att:<Id>): Büroklammer davor, damit er sich von Weblinks unterscheidet (Editor: href, Anzeige über safeHtml: data-att) */
+.rte a[href^="att:"]::before, .rte a[data-att]::before { content: ''; display: inline-block; width: .9em; height: .9em; margin-right: .15em; vertical-align: -.1em; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") center / contain no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") center / contain no-repeat; }
+.rte blockquote { border-left: 3px solid #a1a1aa88; padding-left: .8rem; color: #71717a; }
+.rte code { background: #71717a22; border-radius: .25rem; padding: .1rem .3rem; font-size: .85em; }
+.rte pre { background: #71717a22; border-radius: .5rem; padding: .6rem .8rem; overflow-x: auto; } .rte pre code { background: none; padding: 0; }
+.rte hr { border: 0; border-top: 1px solid #a1a1aa88; }
+.rte .tableWrapper { overflow-x: auto; }
+.rte table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.rte th, .rte td { border: 1px solid #a1a1aa88; padding: .35rem .5rem; vertical-align: top; position: relative; }
+.rte th { background: #71717a1f; font-weight: 600; text-align: left; }
+.rte .selectedCell:after { content: ''; position: absolute; inset: 0; background: #3b82f633; pointer-events: none; }
+
+/* ---- Flächen: flacher Look (deckende Listen, kleine Radien, feine Schatten) ---- */
+:root { --list-bg: #f1f2f4; --list-fg: #18181b; --r-list: .5rem; --r-card: .375rem; --card-shadow: 0 1px 1px rgb(9 30 66 / .25); --card-shadow-hover: 0 2px 6px rgb(9 30 66 / .3); }
+/* Wochenende (Sa/So) in Datumsauswahl und Kalender: warmer Sandton, nicht Grau (sonst wie der Nachbarmonat), nicht Blau/Rot (heute/gewählt bzw. überfällig) */
+:root { --we-band: #fbf1de; --we-cell: #fdf3e1; --we-out: rgb(217 160 70 / .10); --we-fg: #92400e; }
+.dark { --we-band: rgb(251 191 119 / .13); --we-cell: #33291d; --we-out: rgb(251 191 119 / .06); --we-fg: #fcd9a8; }
+.dark { --list-bg: #16171a; --list-fg: #f4f4f5; --card-shadow: 0 1px 1px rgb(0 0 0 / .6); --card-shadow-hover: 0 2px 8px rgb(0 0 0 / .7); }
+@layer components {
+  .surface-list { background: var(--list-bg); color: var(--list-fg); border-radius: var(--r-list); }
+  .surface-card { border-radius: var(--r-card); box-shadow: var(--card-shadow), inset 0 0 0 1px var(--card-edge, transparent); }
+  .card-hover:hover { box-shadow: var(--card-shadow-hover), inset 0 0 0 1px var(--card-edge, transparent); }
+  /* Glas (stärker): Listen auf einem Hintergrundbild durchscheinend mit Unschärfe, Karten deckend.
+     Hell 50 % (Bild dahinter leicht aufgehellt; 45 % aus der Vorschau gab über dem Streifenbild im Test nur 4,3:1 am Listennamen), dunkel 30 %; mit dunklerer Listenschrift im hellen Schema und eigener Fläche für Kartenzahl und „Karte hinzufügen“
+     (Column glass) gemessen ≥ 5,0:1 (Listenname, schlechtestes Pixel, glass.mjs); weniger Deckkraft nur mit Fläche auch hinter dem Namen.
+     „Transparenz reduzieren“ = deckend. Liegt in components, damit die Tönung des Ablageziels (Utility) beim Ziehen gewinnt */
+  .glass .surface-list { background: color-mix(in srgb, var(--list-bg) 50%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5) brightness(1.25); backdrop-filter: blur(18px) saturate(1.5) brightness(1.25); }
+  .dark .glass .surface-list { background: color-mix(in srgb, var(--list-bg) 30%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); }
+  /* Ausnahme statt Bedingung: „not (prefers-reduced-transparency: reduce)“ gilt in Browsern, die die Abfrage nicht kennen (Safari, Firefox), als falsch – dort gab es kein Glas */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass .surface-list, .dark .glass .surface-list { background: var(--list-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+}
+
+/* ---- Bewegung (nur wenn nicht „Bewegung reduzieren“ eingestellt ist) ---- */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(.5rem) scale(.97); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@utility anim-fade { @media (prefers-reduced-motion: no-preference) { animation: fade-in .15s ease-out; } }
+@utility anim-pop { @media (prefers-reduced-motion: no-preference) { animation: pop-in .18s cubic-bezier(.2, .8, .2, 1); } }
+@utility anim-sheet { @media (prefers-reduced-motion: no-preference) { animation: sheet-in .22s cubic-bezier(.2, .8, .2, 1); } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* ---- Tastaturfokus: gut sichtbarer Ring auf jedem Hintergrund (Ring + heller/dunkler Rand) ---- */
+:root { --focus: #2563eb; --halo: #ffffff; --field-ring: #8f8f98; } /* Rahmen von Eingabefeldern: ≥ 3:1 zum Hintergrund */
+.dark { --focus: #93c5fd; --halo: #18181b; --field-ring: #71717a; }
+:where(button, a, select, summary, [role='tab'], [role='radio'], [tabindex]:not([tabindex='-1']), input[type='checkbox']):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 4px var(--halo); }
+
+/* Primärfarbe der Oberfläche (Tailwind-Blau); Klassen heißen brand-*, damit ein späterer Farbwechsel nur hier stattfindet */
+@theme {
+  --color-brand-50: #eff6ff;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+  --color-brand-700: #1d4ed8;
+  --color-brand-950: #172554;
+  /* Rundungen: kleiner und ruhiger.
+     Die Klassen behalten ihre Namen, nur die Werte sinken: rounded-lg und rounded-xl = 6 px, rounded-2xl und rounded-3xl = 8 px */
+  --radius-lg: .375rem;
+  --radius-xl: .375rem;
+  --radius-2xl: .5rem;
+  --radius-3xl: .5rem;
+}
+
+/* ---- Anmeldeseite: Farbflecken und schwebende Mini-Boards (reines CSS, keine Bilder; Bewegung entfällt bei „Bewegung reduzieren“) ---- */
+.login { position: relative; overflow: hidden; }
+.login-blob { position: absolute; border-radius: 9999px; filter: blur(80px); opacity: .55; pointer-events: none; animation: login-drift 22s ease-in-out infinite alternate; }
+.dark .login-blob { opacity: .3; }
+.login-b1 { width: 520px; height: 520px; background: var(--color-brand-400); top: -140px; left: -120px; }
+.login-b2 { width: 460px; height: 460px; background: #38bdf8; bottom: -160px; right: -100px; animation-delay: -8s; }
+.login-b3 { width: 340px; height: 340px; background: #818cf8; top: 40%; left: 60%; opacity: .35; animation-delay: -14s; }
+.dark .login-b3 { opacity: .2; }
+.login-mini { position: absolute; display: none; gap: 8px; padding: 10px; border-radius: 14px; background: rgb(255 255 255 / .45); box-shadow: 0 8px 30px rgb(37 99 235 / .15); backdrop-filter: blur(4px); pointer-events: none; animation: login-float 9s ease-in-out infinite alternate; }
+.dark .login-mini { background: rgb(255 255 255 / .07); }
+@media (min-width: 700px) { .login-mini { display: flex; } }
+.login-mini > div { width: 54px; display: flex; flex-direction: column; gap: 6px; }
+.login-mini i { display: block; height: 18px; border-radius: 5px; background: rgb(37 99 235 / .28); }
+.dark .login-mini i { background: rgb(147 197 253 / .3); }
+.login-mini i.s { height: 12px; } .login-mini i.t { height: 26px; }
+.login-m1 { top: 9%; right: 10%; transform: rotate(8deg); }
+.login-m2 { bottom: 10%; left: 8%; transform: rotate(-7deg); animation-delay: -4s; }
+.login-m3 { top: 16%; left: 14%; transform: rotate(-12deg) scale(.75); animation-delay: -2s; }
+.login-card { animation: login-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes login-drift { to { transform: translate(60px, 40px) scale(1.12); } }
+@keyframes login-float { to { translate: 0 -14px; } }
+@keyframes login-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .login-blob, .login-mini, .login-card { animation: none; } }
+
+/* Zeitauswertung drucken: die Seite fließt über mehrere Blätter, immer helles Schema, Bedienelemente per print:hidden ausgeblendet */
+@media print {
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  #root > div:has(.times-page) { display: block; height: auto; }
+  .times-page { height: auto; overflow: visible; }
+  .times-page table { min-width: 0; }
+  .times-page .overflow-x-auto { overflow: visible; }
+  .times-page section, .times-page [class*='shadow'], .times-page [class*='ring-'] { box-shadow: none !important; }
+  .dark .times-page, .dark .times-page * { color: #000 !important; background-color: transparent !important; border-color: #d4d4d8 !important; }
+}

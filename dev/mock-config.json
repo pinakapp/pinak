@@ -1,0 +1,12 @@
+{
+  "interactiveLogin": true,
+  "httpServer": {
+    "type": "NettyWrapper",
+    "ssl": {
+      "keyPassword": "changeit",
+      "keystoreFile": "/certs/keystore.p12",
+      "keystoreType": "PKCS12",
+      "keystorePassword": "changeit"
+    }
+  }
+}

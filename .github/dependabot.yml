@@ -1,0 +1,66 @@
+# Wöchentliche Update-Vorschläge als Pull Requests; jeder durchläuft verify.yml.
+version: 2
+updates:
+  # Minor- und Patch-Updates aller Pakete in einem Pull Request.
+  # Major-Updates ändern Schnittstellen und werden von Hand gemacht.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    commit-message:
+      prefix: 'Abhängigkeiten'
+
+  # Browser-Tests (Playwright, axe); eigenes package.json unter dev/e2e.
+  - package-ecosystem: npm
+    directory: /dev/e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    groups:
+      e2e:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    commit-message:
+      prefix: 'Test-Werkzeuge'
+
+  # Die Workflows legen Actions per Commit-Hash fest; das hält Hash und Kommentar aktuell.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Build-Werkzeuge'
+
+  # Basis-Image von Pinak und der Trivy-Scanner.
+  - package-ecosystem: docker
+    directories: ['/', '/.github/trivy']
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    groups:
+      docker:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Build-Werkzeuge'

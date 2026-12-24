@@ -1,0 +1,19 @@
+name: Wunsch oder Idee
+description: Vorschlag für eine neue Funktion oder eine Verbesserung.
+labels: [wunsch]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Worum geht es?
+      description: Welche Aufgabe ist heute umständlich oder nicht möglich?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Vorschlag
+      description: Wie könnte eine Lösung aussehen?
+  - type: markdown
+    attributes:
+      value: Code-Beiträge werden derzeit nicht angenommen (siehe CONTRIBUTING.md). Eine gute Beschreibung hier genügt.

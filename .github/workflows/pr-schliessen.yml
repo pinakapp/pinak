@@ -1,0 +1,26 @@
+# Schließt Pull Requests von außen mit einem Hinweis auf CONTRIBUTING.md.
+# Eigene PRs, Mitglieder und Dependabot sind ausgenommen.
+# Kein Checkout: Fremder Code wird nie ausgeführt (wichtig bei pull_request_target).
+name: Pull Requests von außen schließen
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  schliessen:
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr close "$PR" --repo "$REPO" --comment "Danke für den Beitrag! Pinak wird in kleinem Rahmen entwickelt und nimmt derzeit keine Code-Beiträge von außen an (siehe CONTRIBUTING.md). Die Idee ist trotzdem willkommen: Bitte als Issue beschreiben, dann kann sie im Projekt selbst umgesetzt werden."

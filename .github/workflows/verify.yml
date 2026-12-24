@@ -1,0 +1,170 @@
+# Prüft jede Änderung, bevor daraus ein Image werden kann.
+# Läuft bei jedem Push auf main und bei Pull Requests: Typen, Build, Logik- und
+# Textprüfungen, Doku-Prüfung und der Smoketest gegen den Dev-Stack.
+# release-image.yml ruft ihn vor dem Bauen mit e2e: true auf; dann laufen
+# zusätzlich alle Browser-Tests. So erreicht keine kaputte Version ghcr.io.
+name: Verify
+
+on:
+  push:
+    branches: [main]
+    # Doku und Notizen ändern den Code nicht.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'compose.example.yaml'
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git-Ref, der geprüft wird (das Release-Tag)'
+        required: true
+        type: string
+      e2e:
+        description: 'Auch alle Browser-Tests laufen lassen'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # release.sh pusht den Versions-Commit zusammen mit seinem Tag; den prüft
+    # der Release-Lauf, der Push-Lauf würde nur dasselbe wiederholen. Aus
+    # release-image.yml aufgerufen heißt das Ereignis ebenfalls 'push', deshalb
+    # wird nur der reine Push auf main übersprungen.
+    if: >-
+      github.ref != 'refs/heads/main' ||
+      github.event_name != 'push' ||
+      !startsWith(github.event.head_commit.message, 'Version ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      # Dieselbe Hauptversion wie im Image (node:26-alpine)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Typen
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Logik-Tests (dev/*-test.mjs)
+        run: for f in dev/*-test.mjs; do echo "== $f"; node "$f" || exit 1; done
+
+      - name: Texte (feste Texte, Sprachen, Server-Codes)
+        run: |
+          node dev/texts-check.mjs
+          node dev/texts-check.mjs --langs
+          node dev/texts-check.mjs --server
+
+      # mermaid und jsdom gehören nicht zum Projekt; Node löst sie relativ zum
+      # Skript auf, deshalb läuft die Prüfung aus einer Kopie (siehe Kopf der Datei).
+      - name: Doku (Diagramme, Links, Anker, Bilder)
+        run: |
+          D="$(mktemp -d)"
+          cp dev/docs-check.mjs "$D/"
+          (cd "$D" && npm init -y >/dev/null && npm i --no-audit --no-fund --ignore-scripts mermaid@12.4.1 jsdom@31.2.0 >/dev/null)
+          node "$D/docs-check.mjs" "$PWD"
+
+  smoke:
+    if: >-
+      github.ref != 'refs/heads/main' ||
+      github.event_name != 'push' ||
+      !startsWith(github.event.head_commit.message, 'Version ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Dev-Stack starten
+        run: |
+          dev/setup.sh
+          docker compose -f dev/compose.dev.yml up -d --build
+          for _ in $(seq 1 90); do curl -sf -m 3 -o /dev/null http://127.0.0.1:3000/healthz && break; sleep 2; done
+          curl -sf -m 3 -o /dev/null http://127.0.0.1:3000/healthz
+
+      - name: Smoketest
+        run: dev/smoke.sh
+
+      - name: Protokolle des Stacks
+        if: failure()
+        run: docker compose -f dev/compose.dev.yml logs --no-color --tail 300
+
+  e2e:
+    if: inputs.e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: dev/e2e/package-lock.json
+
+      - name: Dev-Stack starten
+        run: |
+          dev/setup.sh
+          docker compose -f dev/compose.dev.yml up -d --build
+          for _ in $(seq 1 90); do curl -sf -m 3 -o /dev/null http://127.0.0.1:3000/healthz && break; sleep 2; done
+          curl -sf -m 3 -o /dev/null http://127.0.0.1:3000/healthz
+          for _ in $(seq 1 60); do curl -sk -m 3 -o /dev/null -f --resolve oidc:8080:127.0.0.1 https://oidc:8080/default/.well-known/openid-configuration && break; sleep 1; done
+
+      # Chromium (headless) mit seinen Systembibliotheken; Emoji-Schrift wie lokal
+      - name: Browser einrichten
+        working-directory: dev/e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium-headless-shell
+          sudo apt-get install -y -q fonts-noto-color-emoji >/dev/null
+
+      - name: Beispieldaten
+        working-directory: dev/e2e
+        run: npm run seed
+
+      # Die Tests entstehen auf einem langsameren Rechner; auf GitHub treffen
+      # einzelne manchmal einen Zeitpunkt, den es lokal nie gibt. Deshalb laufen
+      # nur die fehlgeschlagenen Dateien ein zweites Mal. Eine Warnung nennt sie
+      # (wackliger Test, reparieren), ihr erstes Protokoll steht im Lauf; ein
+      # echter Fehler scheitert auch beim zweiten Versuch.
+      - name: Browser-Tests
+        working-directory: dev/e2e
+        run: |
+          set +e
+          npm run all 2>&1 | tee /tmp/e2e.out
+          rc=${PIPESTATUS[0]}
+          [ "$rc" -eq 0 ] && exit 0
+          failed="$(grep -oE 'mit Fehlern \([^)]*\)' /tmp/e2e.out | tail -n1 | sed -E 's/^mit Fehlern \(//; s/\)$//; s/ //g')"
+          [ -n "$failed" ] || exit "$rc"
+          for f in ${failed//,/ }; do echo "::group::Erster Versuch: shots/logs/$f.log"; tail -n 80 "shots/logs/$f.log"; echo "::endgroup::"; done
+          echo "::warning title=Wackliger Browser-Test::Beim ersten Versuch fehlgeschlagen, zweiter Versuch: $failed"
+          node run-all.mjs --only "$failed"
+
+      # Keine Artefakte: die Protokolle der
+      # fehlgeschlagenen Dateien direkt ausgeben.
+      - name: Protokolle der fehlgeschlagenen Tests
+        if: failure()
+        working-directory: dev/e2e
+        run: |
+          for f in shots/logs/*.log; do
+            grep -q 'FAIL\|Error' "$f" || continue
+            echo "::group::$f"; tail -n 80 "$f"; echo "::endgroup::"
+          done
+          docker compose -f ../compose.dev.yml logs --no-color --tail 200 pinak

@@ -1,0 +1,63 @@
+# Wöchentliche Prüfung auf Lücken, die nach einem Release bekannt wurden.
+# Prüft die Image-Version aus compose.example.yaml (wird nach jedem Release
+# hochgesetzt) und die Abhängigkeiten. Schlägt der Lauf fehl: ein Patch-Release
+# machen (der Neubau holt aktuelle Alpine-Korrekturen) oder das betroffene
+# Paket aktualisieren. GitHub schickt fehlgeschlagene geplante Läufe per Mail.
+name: Security check
+
+on:
+  schedule:
+    - cron: '23 5 * * 1' # montags, vor dem Dependabot-Lauf um 06:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm audit --audit-level=high
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Festgelegte Version finden
+        run: |
+          IMAGE="$(grep -oE 'ghcr\.io/pinakapp/pinak:[0-9]+\.[0-9]+\.[0-9]+' compose.example.yaml | head -n1)"
+          if [ -z "$IMAGE" ]; then
+            echo "Kein festgelegtes Pinak-Image in compose.example.yaml" >&2
+            exit 1
+          fi
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "Prüfe $IMAGE"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Laden, dann die Zugangsdaten entfernen, bevor der Scanner läuft.
+      - run: |
+          docker pull "$IMAGE"
+          docker logout ghcr.io
+
+      # Dieselbe Regel wie beim Release: HIGH/CRITICAL mit verfügbarer Korrektur.
+      - name: Auf bekannte Lücken prüfen
+        run: |
+          docker build -q -t trivy-scanner .github/trivy
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            trivy-scanner image --no-progress --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"

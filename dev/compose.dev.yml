@@ -1,0 +1,57 @@
+# Lokaler Smoketest für pinak: Postgres + Mock-OIDC (HTTPS) + App aus diesem Ordner
+name: pinak-dev
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: pinak
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: pinak
+    volumes: [pgdata:/var/lib/postgresql]   # ab Postgres 18 ohne /data (Daten in 18/docker); Umstieg von 17: scripts/pg-upgrade.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pinak"]
+      interval: 5s
+      retries: 10
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    hostname: oidc
+    environment:
+      JSON_CONFIG_PATH: /config/mock-config.json
+      JAVA_TOOL_OPTIONS: '-Xmx128m -XX:+UseSerialGC'   # nur Dev: weniger Arbeitsspeicher
+    volumes: [./certs:/certs:ro, ./mock-config.json:/config/mock-config.json:ro]
+    ports: ["127.0.0.1:8080:8080"]
+  pinak:
+    build: ..
+    image: pinak:dev
+    restart: on-failure
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://pinak:${POSTGRES_PASSWORD}@db:5432/pinak
+      RATE_LIMIT: '5000'   # nur Dev: Browser-Tests laden viele Seiten hintereinander
+      MCP_RATE_LIMIT: '1000'   # nur Dev: auf schnellen Rechnern (GitHub Actions) schafft smoke.sh sonst mehr als 120 MCP-Aufrufe je Person und Minute; die Grenze selbst prüft smoke.sh mit einem eigenen Container
+      REVALIDATE_MINUTES: '60'   # Sitzungsprüfung per Refresh-Token (Tests verschieben checked_at)
+      SSE_PING_MS: '1000'   # nur Dev: Echtzeit-Verbindung prüft jede Sekunde, ob die Sitzung noch gilt
+      TIME_REPORTS: 'true'   # Zeitauswertung eingeschaltet (Standard aus); smoke.sh prüft das Ausschalten mit einem eigenen Container
+      CALENDAR_FEEDS: 'true'   # Kalender-Abo eingeschaltet (Standard aus); smoke.sh prüft das Ausschalten mit einem eigenen Container
+      API_V1: 'true'   # Schnittstelle v1 eingeschaltet (Standard aus); smoke.sh prüft das Ausschalten mit einem eigenen Container
+      # Verbindung mit dem Wiki: Zugangsdaten nur für den Dev-Stack (wertlos außerhalb des Tests); smoke.sh spielt das Wiki mit curl nach
+      WIKI_URL: http://localhost:3100
+      WIKI_CLIENT_ID: wiki
+      WIKI_CLIENT_SECRET: dev-only-wiki-secret-0123456789abcdef
+      # Push: Schlüssel nur für den Dev-Stack (wertlos außerhalb des Tests); smoke.sh startet im Container einen nachgebauten Push-Dienst (dev/push-mock.mjs) auf localhost:8443
+      PUSH_VAPID_PUBLIC: BElzoHpGPu8PrwGJjpPeDcwVlOD-2NnQBBVrQGL9fNo9UZKMTsUNdIRfFtaBY0TONEECcR32OIXXpzJgbl4KTwg
+      PUSH_VAPID_PRIVATE: O78h_gXDLMVn1Ww9A2R3FYx7_pUYnY1biqU_2iaJ1FU
+      PUSH_CONTACT: mailto:dev@pinak.invalid   # BASE_URL ist im Dev-Stack http
+      PUSH_HOSTS: localhost:8443
+    depends_on:
+      db: { condition: service_healthy }
+      oidc: { condition: service_started }
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [uploads:/data, ./certs/cert.pem:/certs/cert.pem:ro]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  pgdata:
+  uploads:
