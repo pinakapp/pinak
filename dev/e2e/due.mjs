@@ -26,7 +26,7 @@ try {
   const late = await info('Überfällige Karte'), today = await info('Heute fällig'), tom = await info('In 47 Stunden fällig'), after = await info('In 49 Stunden fällig'), later = await info('Später fällig'), done = await info('Erledigte Karte');
   console.log('== Angabe mit Wochentag');
   const want = await p.evaluate(() => { const n = new Date(), l = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 5, 12), WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-    return { later: `${WD[l.getDay()]} ${l.getDate()}.${l.getMonth() + 1}. 12:00`, nextYear: `${WD[new Date(n.getFullYear() + 1, 0, 12).getDay()]} 12.1.${String(n.getFullYear() + 1).slice(2)} 9:00` }; });
+    return { later: `${WD[l.getDay()]} ${l.getDate()}.${l.getMonth() + 1}.${l.getFullYear() === n.getFullYear() ? '' : String(l.getFullYear()).slice(2)} 12:00`, nextYear: `${WD[new Date(n.getFullYear() + 1, 0, 12).getDay()]} 12.1.${String(n.getFullYear() + 1).slice(2)} 9:00` }; });
   const txt = async title => (await chip(p, title).evaluate(e => { const c = e.cloneNode(true); c.querySelector('.sr-only')?.remove(); return c.textContent; })).trim();
   t('heute: „Heute HH:MM“', /^Heute \d{1,2}:\d{2}$/.test(await txt('Heute fällig')), await txt('Heute fällig'));
   t('gestern: „Gestern 10:00“', (await txt('Gestern fällig')) === 'Gestern 10:00', await txt('Gestern fällig'));
