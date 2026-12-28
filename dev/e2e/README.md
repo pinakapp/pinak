@@ -19,8 +19,8 @@ cd e2e && npm run seed        # legt die Beispieldaten an (Board „Produkt-Laun
 npm run all                   # alle Tests (run-all.mjs): läuft bei Fehlern weiter, am Ende Dauer und Ergebnis je Datei, Ausgabe in shots/logs/
 node run-all.mjs --from time  # ab einer Datei weiter (nach einem Fehler); --only a,b für einzelne
 ./fresh.sh                    # alles in einem: Stack neu bauen, Datenbank leeren, seed, npm run all (vor jedem Release)
-docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.65.2-noble node glass-browsers.mjs   # Glas in Firefox und WebKit (Safari), nicht in run-all
-docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.65.2-noble node ff-perf.mjs bg   # Dialoge/Reiter in Chromium und Firefox messen (Bild + Glas), nicht in run-all
+docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.66.1-noble node glass-browsers.mjs   # Glas in Firefox und WebKit (Safari), nicht in run-all
+docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.66.1-noble node ff-perf.mjs bg   # Dialoge/Reiter in Chromium und Firefox messen (Bild + Glas), nicht in run-all
 ```
 - `background.mjs`: Hintergrundbilder (Upload für alle und nur für sich, Verkleinern auf 2560 px, Wahl, Entfernen, Rechte, falsche Datei, axe)
 - `compact.mjs`: Kompaktansicht (Standard Normal, Taste K, Speichern je Board auf dem Gerät, gekürzter Titel, Labels als Streifen, Beschreibungs- und Checklisten-Vorschau mit Abhaken/Esc/Tastatur/Klick, Abschnitt „Karten“ in der Darstellung, Handy, axe)

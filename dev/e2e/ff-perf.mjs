@@ -1,6 +1,6 @@
 // Messung in Chromium und Firefox: Kartendialog öffnen, Reiter wechseln (Kartendialog, „Board verwalten“), je 10 Durchgänge, Median.
 // Gemessen im Browser vom Klick per JS bis zwei Frames nach dem Ergebnis. Nicht in run-all; Aufruf im Playwright-Container (Dev-Stack frisch geseedet):
-//   docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.65.2-noble node ff-perf.mjs [bg [solid]] [noblur] ['--css=…']
+//   docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.66.1-noble node ff-perf.mjs [bg [solid]] [noblur] ['--css=…']
 // bg = Board „Produkt-Launch Q4“ bekommt ein buntes Hintergrundbild und Glas-Listen (ändert Daten; solid = deckende Listen),
 // noblur = jedes backdrop-filter aus, --css = eigene Regel zum Vergleich. Headless ohne Grafikkarte: nur Verhältnisse vergleichen, Werte schwanken.
 // Anlass: Unschärfe hinter Dialogen über Bild und Glas machte Firefox langsam (Reiterwechsel 150–270 ms statt ca. 30 ms).

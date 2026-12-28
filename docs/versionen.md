@@ -10,6 +10,12 @@
 
 Das Vorgehen beim Update beschreibt [Updates und Sicherung](betreiben/04-updates-und-sicherung.md#updates).
 
+## 1.3.3 – Aktualisierte Bausteine
+
+- **Pinak bleibt auf aktuellem Stand:** Node.js 26.15.1 im Image sowie neue Fehlerkorrekturen für Server, Texteditor und Oberfläche. An Funktionen und Bedienung ändert sich nichts.
+- **Sicherheit:** Der Webserver Fastify 5.12.10 schließt eine Lücke bei Verbindungen über HTTP/2 (GHSA-7qrp-hgc9-5878). Pinak war davon nicht betroffen, weil der Server HTTP/2 nicht verwendet.
+- **Hinweise für Administratoren:** Es gibt keine neuen Einstellungen und keine Änderungen an der Datenbank. Der Rückweg ist das Image 1.3.2.
+
 ## 1.3.2 – Erste öffentliche Version
 
 - **Pinak ist frei verfügbar:** Quelltext und Image sind öffentlich, die Lizenz ist die GNU Affero General Public License 3.0 (AGPL-3.0). Was erlaubt ist, steht in der Datei `LICENSE`; wie sich Fehler und Wünsche melden lassen, in `CONTRIBUTING.md`.

@@ -1,6 +1,6 @@
 // Listen als Glas in Firefox und WebKit (Safari): früher fehlte dort das Glas, weil die Regel in „@media not (prefers-reduced-transparency: reduce)“ stand
 // und diese Abfrage nur Chromium kennt. Läuft nicht in run-all (braucht Firefox/WebKit), sondern im Playwright-Container gegen den Dev-Stack:
-//   cd dev/e2e && docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.65.2-noble node glass-browsers.mjs
+//   cd dev/e2e && docker run --rm --network host -v "$PWD":/w -w /w mcr.microsoft.com/playwright:v1.66.1-noble node glass-browsers.mjs
 // (Version des Images = Version von playwright in package.json)
 import { chromium, firefox, webkit, request } from 'playwright';
 const BASE = 'http://localhost:3000';
